@@ -13,6 +13,7 @@
   },
   "permissions": [
     "show-osd",
-    "video-overlay"
+    "video-overlay",
+    "file-system"
   ]
 }

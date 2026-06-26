@@ -10,7 +10,7 @@
 // keyBinding uses mpv key-name syntax: Meta = ⌘ Command on macOS. Letters lowercase.
 // ES6 only (JavaScriptCore) — no async/await, no Node APIs.
 
-const { menu, mpv, core, overlay, utils, console, preferences } = iina;
+const { menu, mpv, core, overlay, utils, console, preferences, file } = iina;
 
 const POLL_INTERVAL_MS = 150;
 const DEFAULT_SHORTCUT = "Meta+Shift+x";
@@ -129,27 +129,48 @@ function stopAndCopy() {
 
   if (count === 0) {
     core.osd("Subtitle capture stopped — no lines captured");
+    notify("Subtitle capture stopped — no lines captured");
     return;
   }
 
-  // Copy to clipboard. printf "%s" avoids a trailing newline and treats the
-  // text as literal data ($1 from argv, never re-parsed by the shell).
+  copyToClipboard(text, count);
+}
+
+// Copy via a temp file + absolute /usr/bin/pbcopy. We avoid relying on a
+// subprocess PATH (utils.exec returns ERROR_BINARY_NOT_FOUND / -1 when a bare
+// "pbcopy" can't be resolved), and we feed the text through a file because
+// utils.exec has no stdin parameter.
+function copyToClipboard(text, count) {
+  const okMsg =
+    "Copied " + count + " subtitle line" + (count === 1 ? "" : "s") + " to clipboard";
+
+  let realPath;
+  try {
+    file.write("@tmp/sub-capture.txt", text);
+    realPath = utils.resolvePath("@tmp/sub-capture.txt");
+  } catch (e) {
+    core.osd("Copy failed (write): " + e);
+    notify("Copy failed");
+    console.error("[sub-capture] write/resolve error: " + e);
+    return;
+  }
+
+  // /usr/bin/pbcopy < file  — absolute paths, no PATH dependency.
   utils
-    .exec("/bin/sh", ["-c", 'printf "%s" "$1" | pbcopy', "sh", text])
-    .then((res) => {
-      if (res.status === 0) {
-        const msg =
-          "Copied " + count + " subtitle line" + (count === 1 ? "" : "s") + " to clipboard";
-        core.osd(msg);   // in-window OSD
-        notify(msg);     // native macOS notification banner
+    .exec("/bin/sh", ["-c", '/usr/bin/pbcopy < "$1"', "sh", realPath])
+    .then(function (res) {
+      if (res && res.status === 0) {
+        core.osd(okMsg);
+        notify(okMsg);
       } else {
-        core.osd("Copy failed (status " + res.status + ")");
-        notify("Copy failed");
-        console.error("[sub-capture] pbcopy failed: " + res.stderr);
+        const s = res ? res.status : "?";
+        core.osd("Copy failed (status " + s + ")");
+        notify("Copy failed (status " + s + ")");
+        console.error("[sub-capture] pbcopy failed status=" + s + " stderr=" + (res && res.stderr));
       }
     })
-    .catch((err) => {
-      core.osd("Copy failed");
+    .catch(function (err) {
+      core.osd("Copy failed: " + err);
       notify("Copy failed");
       console.error("[sub-capture] exec error: " + err);
     });
