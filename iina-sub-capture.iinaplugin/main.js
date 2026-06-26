@@ -85,10 +85,6 @@ function poll() {
 
 // --- start / stop -----------------------------------------------------------
 function startCapture() {
-  if (capturing) {
-    core.osd("Subtitle capture already running");
-    return;
-  }
   capturing = true;
   lines = [];
   lastAppended = "";
@@ -99,10 +95,6 @@ function startCapture() {
 }
 
 function stopAndCopy() {
-  if (!capturing) {
-    core.osd("Subtitle capture is not running");
-    return;
-  }
   capturing = false;
   if (pollTimer !== null) {
     clearInterval(pollTimer);
@@ -137,7 +129,17 @@ function stopAndCopy() {
     });
 }
 
-// --- menu items -------------------------------------------------------------
+// --- toggle -----------------------------------------------------------------
+// Single shortcut: start if idle, stop & copy if already capturing.
+function toggleCapture() {
+  if (capturing) {
+    stopAndCopy();
+  } else {
+    startCapture();
+  }
+}
+
+// --- menu item --------------------------------------------------------------
 // Meta = ⌘ on macOS (mpv key-name syntax, as parsed by IINA's KeyBindingTranslator).
-menu.addItem(menu.item("Start Capture", startCapture, { keyBinding: "Meta+Shift+s" }));
-menu.addItem(menu.item("Stop & Copy", stopAndCopy, { keyBinding: "Meta+Shift+x" }));
+// Meta+Shift+x is free in IINA's default config (Meta+Shift+s is taken by sub-panel).
+menu.addItem(menu.item("Toggle Subtitle Capture", toggleCapture, { keyBinding: "Meta+Shift+x" }));
