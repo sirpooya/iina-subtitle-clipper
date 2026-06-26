@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font: 13px -apple-system, "Helvetica Neue", sans-serif;
+      margin: 18px;
+      max-width: 460px;
+    }
+    h1 { font-size: 15px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 16px; opacity: 0.6; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input[type="text"] {
+      flex: 1;
+      font: 13px ui-monospace, Menlo, monospace;
+      padding: 6px 8px;
+      border: 1px solid rgba(128,128,128,0.4);
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+    }
+    button {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid rgba(128,128,128,0.4);
+      background: rgba(128,128,128,0.12);
+      color: inherit;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(128,128,128,0.22); }
+    .hint { margin-top: 10px; opacity: 0.6; line-height: 1.5; }
+    .hint code { font-family: ui-monospace, Menlo, monospace; }
+    .note {
+      margin-top: 16px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(230, 160, 30, 0.18);
+      line-height: 1.45;
+    }
+    #saved { margin-left: 8px; color: #2ca02c; opacity: 0; transition: opacity 0.2s; }
+    #saved.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <h1>Subtitle Capture</h1>
+  <p class="sub">Toggle shortcut for starting / stopping capture.</p>
+
+  <label for="shortcut">Keyboard shortcut</label>
+  <div class="row">
+    <input id="shortcut" type="text" placeholder="Meta+Shift+x" spellcheck="false" autocomplete="off" />
+    <button id="save">Save</button>
+    <span id="saved">Saved ✔</span>
+  </div>
+
+  <p class="hint">
+    mpv key-name format. Modifiers:
+    <code>Meta</code> = ⌘, <code>Shift</code> = ⇧, <code>Ctrl</code> = ⌃,
+    <code>Alt</code> = ⌥. Letters lowercase.<br />
+    Example: <code>Meta+Shift+x</code> (⌘⇧X).
+  </p>
+
+  <div class="note">
+    ⚠️ IINA binds the shortcut when the plugin loads. After saving, <b>reload the
+    plugin</b> for the new key to take effect — toggle Subtitle Capture off and
+    on in <b>Settings → Plugins</b>, or restart IINA.
+  </div>
+
+  <script>
+    const input = document.getElementById("shortcut");
+    const saved = document.getElementById("saved");
+
+    // Load the current value (fall back to the default).
+    const cur = iina.preferences.get("shortcut");
+    input.value = (typeof cur === "string" && cur.trim()) ? cur : "Meta+Shift+x";
+
+    function save() {
+      const val = input.value.trim() || "Meta+Shift+x";
+      input.value = val;
+      iina.preferences.set("shortcut", val);
+      iina.preferences.sync(); // persist immediately
+      saved.classList.add("show");
+      setTimeout(function () { saved.classList.remove("show"); }, 1500);
+    }
+
+    document.getElementById("save").addEventListener("click", save);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") save();
+    });
+  </script>
+</body>
+</html>

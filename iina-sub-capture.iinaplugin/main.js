@@ -10,9 +10,10 @@
 // keyBinding uses mpv key-name syntax: Meta = ⌘ Command on macOS. Letters lowercase.
 // ES6 only (JavaScriptCore) — no async/await, no Node APIs.
 
-const { menu, mpv, core, overlay, utils, console } = iina;
+const { menu, mpv, core, overlay, utils, console, preferences } = iina;
 
 const POLL_INTERVAL_MS = 150;
+const DEFAULT_SHORTCUT = "Meta+Shift+x";
 
 // --- capture state ---------------------------------------------------------
 let capturing = false;
@@ -140,6 +141,16 @@ function toggleCapture() {
 }
 
 // --- menu item --------------------------------------------------------------
+// The shortcut is read from the plugin's preferences (editable in the Settings
+// tab). IINA binds the menu key once, here at load time — so changing it in
+// Settings only takes effect after the plugin is reloaded (toggle it off/on in
+// IINA → Settings → Plugins, or restart IINA).
+//
 // Meta = ⌘ on macOS (mpv key-name syntax, as parsed by IINA's KeyBindingTranslator).
-// Meta+Shift+x is free in IINA's default config (Meta+Shift+s is taken by sub-panel).
-menu.addItem(menu.item("Toggle Subtitle Capture", toggleCapture, { keyBinding: "Meta+Shift+x" }));
+// Default Meta+Shift+x is free in IINA's defaults (Meta+Shift+s = sub-panel,
+// Meta+Shift+c = chapters panel).
+let shortcut = preferences.get("shortcut");
+if (typeof shortcut !== "string" || shortcut.trim() === "") {
+  shortcut = DEFAULT_SHORTCUT;
+}
+menu.addItem(menu.item("Toggle Subtitle Capture", toggleCapture, { keyBinding: shortcut.trim() }));

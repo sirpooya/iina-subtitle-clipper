@@ -7,6 +7,10 @@
     "email": "p.kamel@nbe-group.com"
   },
   "entry": "main.js",
+  "preferencesPage": "prefs.html",
+  "preferenceDefaults": {
+    "shortcut": "Meta+Shift+x"
+  },
   "permissions": [
     "show-osd",
     "video-overlay"
