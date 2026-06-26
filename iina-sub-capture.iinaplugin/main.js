@@ -69,6 +69,21 @@ function hideToast() {
   if (overlayReady) overlay.hide();
 }
 
+// Native macOS notification banner (Notification Center), in addition to the
+// in-window OSD. Uses osascript; text is passed as argv ($1) so it's never
+// re-parsed by the shell.
+function notify(message) {
+  utils
+    .exec("/usr/bin/osascript", [
+      "-e",
+      'on run argv\ndisplay notification (item 1 of argv) with title "Subtitle Capture"\nend run',
+      message,
+    ])
+    .catch(function (err) {
+      console.error("[sub-capture] notify error: " + err);
+    });
+}
+
 // --- polling ---------------------------------------------------------------
 function poll() {
   // sub-text is whatever the current playhead shows. Image subs (PGS/VobSub)
@@ -101,6 +116,7 @@ function stopAndCopy() {
     pollTimer = null;
   }
   hideToast();
+  mpv.set("pause", true); // pause playback on stop
 
   const count = lines.length;
   const text = lines.join("\n");
@@ -117,14 +133,19 @@ function stopAndCopy() {
     .exec("/bin/sh", ["-c", 'printf "%s" "$1" | pbcopy', "sh", text])
     .then((res) => {
       if (res.status === 0) {
-        core.osd("Copied " + count + " subtitle line" + (count === 1 ? "" : "s"));
+        const msg =
+          "Copied " + count + " subtitle line" + (count === 1 ? "" : "s") + " to clipboard";
+        core.osd(msg);   // in-window OSD
+        notify(msg);     // native macOS notification banner
       } else {
         core.osd("Copy failed (status " + res.status + ")");
+        notify("Copy failed");
         console.error("[sub-capture] pbcopy failed: " + res.stderr);
       }
     })
     .catch((err) => {
       core.osd("Copy failed");
+      notify("Copy failed");
       console.error("[sub-capture] exec error: " + err);
     });
 }
