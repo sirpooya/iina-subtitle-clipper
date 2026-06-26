@@ -40,7 +40,6 @@ function setupOverlay() {
       color: #fff;
       font: 600 13px -apple-system, "Helvetica Neue", sans-serif;
       letter-spacing: 0.3px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
       display: flex;
       align-items: center;
       gap: 7px;
