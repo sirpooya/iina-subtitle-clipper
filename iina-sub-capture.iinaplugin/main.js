@@ -18,8 +18,13 @@ const DEFAULT_SHORTCUT = "Meta+Shift+x";
 // --- capture state ---------------------------------------------------------
 let capturing = false;
 let pollTimer = null;
-let lines = [];        // appended subtitle lines, in capture order
-let lastAppended = ""; // last line we appended (for dedup)
+let lines = [];           // appended subtitle lines, in capture order
+let seen = Object.create(null); // set of every line captured this session
+
+// Note: dedup is global for the session, not just vs. the previous line. This
+// means scrubbing backward/forward over already-captured lines won't duplicate
+// them. Trade-off: a line that genuinely recurs later in the dialogue is only
+// captured once.
 
 // --- on-screen "capturing" overlay toast -----------------------------------
 // Built once in Simple Mode; we just show/hide it.
@@ -91,10 +96,10 @@ function poll() {
   let text = mpv.getString("sub-text");
   if (typeof text !== "string") return;
   text = text.trim();
-  if (text === "") return;          // skip blank gaps
-  if (text === lastAppended) return; // skip repeated frames of the same line
+  if (text === "") return;        // skip blank gaps
+  if (seen[text]) return;         // skip anything already captured (incl. on scrub-back)
+  seen[text] = true;
   lines.push(text);
-  lastAppended = text;
   showToast(lines.length); // refresh the toast with the running count
 }
 
@@ -102,7 +107,7 @@ function poll() {
 function startCapture() {
   capturing = true;
   lines = [];
-  lastAppended = "";
+  seen = Object.create(null);
   showToast(0);
   core.osd("Subtitle capture started");
   console.log("[sub-capture] started");
