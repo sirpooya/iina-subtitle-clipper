@@ -49,6 +49,9 @@ function setupOverlay() {
       align-items: center;
       gap: 7px;
     }
+    #sub-capture-toast.copied {
+      background: rgba(30, 160, 70, 0.9); /* green confirmation */
+    }
     #sub-capture-dot {
       width: 9px;
       height: 9px;
@@ -72,6 +75,19 @@ function showToast(count) {
 
 function hideToast() {
   if (overlayReady) overlay.hide();
+}
+
+// Green "Copied" confirmation in the same top-right spot; auto-hides after 1s.
+// No blinking dot, a check mark instead.
+function showCopiedToast(count) {
+  setupOverlay();
+  overlay.setContent(
+    `<div id="sub-capture-toast" class="copied"><span>✓</span>Copied · ${count}</div>`
+  );
+  overlay.show();
+  setTimeout(function () {
+    overlay.hide();
+  }, 1000);
 }
 
 // Native macOS notification banner (Notification Center), in addition to the
@@ -120,7 +136,6 @@ function stopAndCopy() {
     clearInterval(pollTimer);
     pollTimer = null;
   }
-  hideToast();
   mpv.set("pause", true); // pause playback on stop
 
   const count = lines.length;
@@ -128,11 +143,13 @@ function stopAndCopy() {
   console.log("[sub-capture] stopped, " + count + " line(s)");
 
   if (count === 0) {
+    hideToast();
     core.osd("Subtitle capture stopped — no lines captured");
-    notify("Subtitle capture stopped — no lines captured");
     return;
   }
 
+  // Leave the (red) capturing toast up until the copy resolves, then swap it
+  // to the green "Copied" confirmation.
   copyToClipboard(text, count);
 }
 
