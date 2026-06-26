@@ -40,6 +40,13 @@ let cues = [];              // [{ start, end, text }] for the whole track, sorte
 let cuesReady = false;      // becomes true once the track is loaded
 let cueLoadError = null;    // string if loading failed
 
+// Cache parsed cues per (media path + sub track id) so re-starting capture on
+// the same video/track skips the ffmpeg extraction.
+let cueCache = Object.create(null);
+function cacheKey() {
+  return (mpv.getString("path") || "?") + "#sid" + mpv.getNumber("sid");
+}
+
 // --- on-screen overlay toast ------------------------------------------------
 let overlayReady = false;
 
@@ -197,6 +204,16 @@ function loadCues(cb) {
   cuesReady = false;
   cueLoadError = null;
 
+  // Cache hit: reuse previously parsed cues for this media/track.
+  const key = cacheKey();
+  if (cueCache[key]) {
+    cues = cueCache[key];
+    cuesReady = true;
+    console.log("[sub-capture] cache hit: " + cues.length + " cues");
+    cb();
+    return;
+  }
+
   const info = currentSubTrackInfo();
   if (!info) {
     cueLoadError = "No text subtitle track selected";
@@ -210,6 +227,7 @@ function loadCues(cb) {
       const content = file.read(info.filename);
       cues = parseSRT(content);   // SRT or close-enough; ASS handled loosely
       cuesReady = true;
+      cueCache[key] = cues;
       console.log("[sub-capture] loaded " + cues.length + " cues from external file");
     } catch (e) {
       cueLoadError = "Could not read subtitle file";
@@ -246,6 +264,7 @@ function loadCues(cb) {
       if (res && res.status === 0 && res.stdout) {
         cues = parseSRT(res.stdout);
         cuesReady = true;
+        cueCache[key] = cues;
         console.log("[sub-capture] extracted " + cues.length + " cues via ffmpeg");
       } else {
         cueLoadError = "ffmpeg extraction failed";
