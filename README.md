@@ -7,9 +7,10 @@ subtitle file.
 
 ## What it does
 
-- Adds two items to IINA's **Plugin** menu:
-  - **Start Capture** — `⌘⇧S`
-  - **Stop & Copy** — `⌘⇧X`
+- Adds one item to IINA's **Plugin** menu — **Toggle Subtitle Capture** (`⌘⇧X`).
+  Press it once to start capturing; press it again to stop and copy.
+  (`⌘⇧X` is used because IINA's defaults already claim `⌘⇧S` for the subtitle
+  panel and `⌘⇧C` for the chapters panel.)
 - While capturing, it polls the currently displayed subtitle text every 150 ms
   and appends each new line to a list. Repeated frames of the same line and
   blank gaps between lines are ignored, so you get one clean line per cue.
@@ -57,17 +58,17 @@ Then restart IINA, open **Settings → Plugins**, and turn on **Subtitle Capture
 ## Usage
 
 1. Play a video that has a **text** subtitle track selected.
-2. Plugin menu → **Start Capture** (`⌘⇧S`). The "Capturing" toast appears.
+2. Plugin menu → **Toggle Subtitle Capture** (`⌘⇧X`). The "Capturing" toast appears.
 3. Watch (or scrub) through the dialogue you want.
-4. Plugin menu → **Stop & Copy** (`⌘⇧X`). The lines are now on your clipboard;
-   an OSD confirms the count.
+4. Press **`⌘⇧X`** again (or the same menu item). The lines are now on your
+   clipboard; an OSD confirms the count.
 
 ## How it works
 
 `main.js` uses IINA's plugin API:
 
-- `iina.menu.item` / `iina.menu.addItem` register the two menu commands and their
-  key bindings (`Meta+Shift+s` / `Meta+Shift+x`; `Meta` is ⌘ on macOS).
+- `iina.menu.item` / `iina.menu.addItem` register the toggle menu command and its
+  key binding (`Meta+Shift+x`; `Meta` is ⌘ on macOS).
 - `iina.mpv.getString("sub-text")` reads the displayed subtitle text each tick.
 - `iina.overlay` (Simple Mode) draws the on-screen "Capturing" toast.
 - `iina.core.osd` shows status messages.
