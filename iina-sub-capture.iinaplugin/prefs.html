@@ -68,27 +68,40 @@
     on in <b>Settings → Plugins</b>, or restart IINA.
   </div>
 
+  <label for="ffmpeg" style="margin-top:20px;">ffmpeg path (embedded subtitles only)</label>
+  <div class="row">
+    <input id="ffmpeg" type="text" placeholder="/opt/homebrew/bin/ffmpeg" spellcheck="false" autocomplete="off" />
+  </div>
+  <p class="hint">
+    Only needed for subtitles <i>embedded</i> in the video (e.g. inside an .mkv);
+    external <code>.srt</code>/<code>.ass</code> files don't need it. Leave blank
+    to auto-detect Homebrew/MacPorts locations.
+  </p>
+
   <script>
     const input = document.getElementById("shortcut");
+    const ffmpeg = document.getElementById("ffmpeg");
     const saved = document.getElementById("saved");
 
-    // Load the current value (fall back to the default).
+    // Load current values (fall back to defaults).
     const cur = iina.preferences.get("shortcut");
     input.value = (typeof cur === "string" && cur.trim()) ? cur : "Meta+Shift+x";
+    const curFf = iina.preferences.get("ffmpegPath");
+    ffmpeg.value = (typeof curFf === "string") ? curFf : "";
 
     function save() {
       const val = input.value.trim() || "Meta+Shift+x";
       input.value = val;
       iina.preferences.set("shortcut", val);
+      iina.preferences.set("ffmpegPath", ffmpeg.value.trim());
       iina.preferences.sync(); // persist immediately
       saved.classList.add("show");
       setTimeout(function () { saved.classList.remove("show"); }, 1500);
     }
 
     document.getElementById("save").addEventListener("click", save);
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") save();
-    });
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+    ffmpeg.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
   </script>
 </body>
 </html>

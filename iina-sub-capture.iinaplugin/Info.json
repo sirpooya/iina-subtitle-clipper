@@ -9,7 +9,8 @@
   "entry": "main.js",
   "preferencesPage": "prefs.html",
   "preferenceDefaults": {
-    "shortcut": "Meta+Shift+x"
+    "shortcut": "Meta+Shift+x",
+    "ffmpegPath": ""
   },
   "permissions": [
     "show-osd",
