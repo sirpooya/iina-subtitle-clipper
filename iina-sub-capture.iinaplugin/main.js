@@ -1,0 +1,143 @@
+// iina-sub-capture — grab subtitle dialog into the clipboard.
+//
+// IINA plugin API (verified against IINA 1.4.3, docs.iina.io):
+//   iina.menu.item(title, action?, { keyBinding })  -> MenuItem
+//   iina.menu.addItem(item)
+//   iina.mpv.getString(name)                         -> string
+//   iina.core.osd(message)
+//   iina.overlay.simpleMode() / setStyle() / setContent() / setClickable() / show() / hide()
+//   iina.utils.exec(file, args)                      -> Promise<{status, stdout, stderr}>
+// keyBinding uses mpv key-name syntax: Meta = ⌘ Command on macOS. Letters lowercase.
+// ES6 only (JavaScriptCore) — no async/await, no Node APIs.
+
+const { menu, mpv, core, overlay, utils, console } = iina;
+
+const POLL_INTERVAL_MS = 150;
+
+// --- capture state ---------------------------------------------------------
+let capturing = false;
+let pollTimer = null;
+let lines = [];        // appended subtitle lines, in capture order
+let lastAppended = ""; // last line we appended (for dedup)
+
+// --- on-screen "capturing" overlay toast -----------------------------------
+// Built once in Simple Mode; we just show/hide it.
+let overlayReady = false;
+
+function setupOverlay() {
+  if (overlayReady) return;
+  overlay.simpleMode();
+  overlay.setClickable(false); // let clicks fall through to the video
+  overlay.setStyle(`
+    #sub-capture-toast {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(200, 30, 30, 0.85);
+      color: #fff;
+      font: 600 13px -apple-system, "Helvetica Neue", sans-serif;
+      letter-spacing: 0.3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    #sub-capture-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fff;
+      animation: sub-capture-blink 1s steps(2, start) infinite;
+    }
+    @keyframes sub-capture-blink { to { opacity: 0; } }
+  `);
+  overlayReady = true;
+}
+
+function showToast(count) {
+  setupOverlay();
+  const label = count > 0 ? `Capturing · ${count}` : "Capturing subtitles";
+  overlay.setContent(
+    `<div id="sub-capture-toast"><span id="sub-capture-dot"></span>${label}</div>`
+  );
+  overlay.show();
+}
+
+function hideToast() {
+  if (overlayReady) overlay.hide();
+}
+
+// --- polling ---------------------------------------------------------------
+function poll() {
+  // sub-text is whatever the current playhead shows. Image subs (PGS/VobSub)
+  // return an empty string here, so nothing gets captured for those.
+  let text = mpv.getString("sub-text");
+  if (typeof text !== "string") return;
+  text = text.trim();
+  if (text === "") return;          // skip blank gaps
+  if (text === lastAppended) return; // skip repeated frames of the same line
+  lines.push(text);
+  lastAppended = text;
+  showToast(lines.length); // refresh the toast with the running count
+}
+
+// --- start / stop -----------------------------------------------------------
+function startCapture() {
+  if (capturing) {
+    core.osd("Subtitle capture already running");
+    return;
+  }
+  capturing = true;
+  lines = [];
+  lastAppended = "";
+  showToast(0);
+  core.osd("Subtitle capture started");
+  console.log("[sub-capture] started");
+  pollTimer = setInterval(poll, POLL_INTERVAL_MS);
+}
+
+function stopAndCopy() {
+  if (!capturing) {
+    core.osd("Subtitle capture is not running");
+    return;
+  }
+  capturing = false;
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  hideToast();
+
+  const count = lines.length;
+  const text = lines.join("\n");
+  console.log("[sub-capture] stopped, " + count + " line(s)");
+
+  if (count === 0) {
+    core.osd("Subtitle capture stopped — no lines captured");
+    return;
+  }
+
+  // Copy to clipboard. printf "%s" avoids a trailing newline and treats the
+  // text as literal data ($1 from argv, never re-parsed by the shell).
+  utils
+    .exec("/bin/sh", ["-c", 'printf "%s" "$1" | pbcopy', "sh", text])
+    .then((res) => {
+      if (res.status === 0) {
+        core.osd("Copied " + count + " subtitle line" + (count === 1 ? "" : "s"));
+      } else {
+        core.osd("Copy failed (status " + res.status + ")");
+        console.error("[sub-capture] pbcopy failed: " + res.stderr);
+      }
+    })
+    .catch((err) => {
+      core.osd("Copy failed");
+      console.error("[sub-capture] exec error: " + err);
+    });
+}
+
+// --- menu items -------------------------------------------------------------
+// Meta = ⌘ on macOS (mpv key-name syntax, as parsed by IINA's KeyBindingTranslator).
+menu.addItem(menu.item("Start Capture", startCapture, { keyBinding: "Meta+Shift+s" }));
+menu.addItem(menu.item("Stop & Copy", stopAndCopy, { keyBinding: "Meta+Shift+x" }));

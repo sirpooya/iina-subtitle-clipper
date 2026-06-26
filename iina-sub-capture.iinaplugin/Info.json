@@ -1,0 +1,14 @@
+{
+  "name": "Subtitle Capture",
+  "identifier": "io.github.pooya.iina-sub-capture",
+  "version": "1.0.0",
+  "author": {
+    "name": "Pooya",
+    "email": "p.kamel@nbe-group.com"
+  },
+  "entry": "main.js",
+  "permissions": [
+    "show-osd",
+    "video-overlay"
+  ]
+}
